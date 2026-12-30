@@ -1,0 +1,734 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ brand }} - Workforce Operations</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230BB68C'/%3E%3Cstop offset='100%25' stop-color='%23038175'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Crect x='6' y='6' width='52' height='52' rx='12' fill='none' stroke='%23FFE3B3' stroke-width='2.5' stroke-opacity='0.85'/%3E%3Cpath d='M18 24h22l-6-6M46 40H24l6 6' fill='none' stroke='%23FFE3B3' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<script>
+  if (localStorage.getItem("sf_theme") !== "light") {
+    document.documentElement.classList.add("dark");
+  }
+</script>
+</head>
+<body>
+
+{% if session.user_id %}
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="logo" href="/">
+        <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true">
+          <rect width="64" height="64" rx="16" fill="#ffffff"/>
+          <rect x="5" y="5" width="54" height="54" rx="12" fill="none" stroke="#0BB68C" stroke-width="3"/>
+          <path d="M18 24h22l-6-6M46 40H24l6 6" fill="none" stroke="#038175" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="logo-wordmark">
+          <span class="logo-title">{{ brand }}</span>
+          <span class="logo-sub">Workforce Suite</span>
+        </div>
+      </a>
+
+      <div class="nav-right">
+        <div class="user-pill">
+          <span class="avatar-initials">{{ user.full_name[:1] }}</span>
+          <div class="user-meta">
+            <strong>{{ user.full_name }}</strong>
+            <span>{{ display_role }}</span>
+          </div>
+        </div>
+
+        <button type="button" class="icon-btn" id="themeToggle" title="Switch Light / Dark Mode" aria-label="Switch color theme">
+          <svg id="themeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+
+        <form method="post" action="/logout" class="logout-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn-logout" title="Sign out">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span>Sign out</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    {% if msg %}<div class="alert-bar {{ 'ok' if ok else 'err' }}">{{ msg }}</div>{% endif %}
+
+    {% if view == 'dashboard' %}
+      <nav class="subnav" aria-label="Workspace navigation">
+        <a href="/" class="active">Overview</a>
+        {% if user.role == 'admin' %}
+          <a href="/employees">Add Employee</a>
+          <a href="/employees/manage">Manage Staff</a>
+          <a href="/holidays">Company Holidays</a>
+        {% endif %}
+        {% if user.role in ('admin', 'hr') %}
+          <a href="/reports/export.csv">Export Monthly CSV</a>
+        {% endif %}
+        <a href="/change-password">Security &amp; Password</a>
+      </nav>
+
+      <section class="panel floating-card">
+        <div class="panel-header">
+          <div>
+            <h1>{{ today_str }}</h1>
+            <p class="subtitle">Daily Attendance &amp; Shift Log</p>
+          </div>
+          <div class="punch-controls">
+            {% if not today_att %}
+              <form method="post" action="/attendance/punch" data-loading="Checking in...">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="in">
+                <button class="btn btn-primary">Check In</button>
+              </form>
+            {% elif not today_att.out_time %}
+              <form method="post" action="/attendance/punch" data-loading="Checking out...">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="out">
+                <button class="btn btn-danger">Check Out</button>
+              </form>
+            {% else %}
+              <span class="status-pill present">Shift Completed</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="att-tiles">
+          <div class="tile tile-teal">
+            <div class="tile-top">
+              <span class="tile-lbl">Check In</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+            </div>
+            <div class="tile-val num-tabular">{{ today_att.in_time if today_att else '--:--' }}</div>
+          </div>
+
+          <div class="tile tile-mint">
+            <div class="tile-top">
+              <span class="tile-lbl">Punctuality</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            </div>
+            <div class="tile-val">{{ 'On Time' if (today_att and today_att.status == 'present') else ('Late Arrival' if today_att else 'Not Started') }}</div>
+          </div>
+
+          <div class="tile tile-sand">
+            <div class="tile-top">
+              <span class="tile-lbl">Check Out</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            </div>
+            <div class="tile-val num-tabular">{{ today_att.out_time if (today_att and today_att.out_time) else '--:--' }}</div>
+          </div>
+
+          <div class="tile tile-emerald">
+            <div class="tile-top">
+              <span class="tile-lbl">Elapsed Duration</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </div>
+            {% if today_att and not today_att.out_time %}
+              <div class="tile-val num-tabular" id="liveTimer" data-checkin="{{ today_att.checkin_iso }}" data-target="{{ shift_target_mins }}">00h 00m 00s</div>
+            {% elif today_att %}
+              <div class="tile-val num-tabular">{{ today_att.worked_str }}</div>
+            {% else %}
+              <div class="tile-val num-tabular">00h 00m</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="progress-track">
+          <div class="progress-fill" id="shiftProgress" data-progress="{{ progress_pct }}"></div>
+        </div>
+
+        <div class="meta-strip">
+          <div class="meta-item">
+            <span class="meta-k">Shift Policy</span>
+            <span class="meta-v">Check-in prior to {{ office_start[:5] }} AM &bull; 8h 00m daily target</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-k">Approval Chain</span>
+            <span class="meta-v">{{ approver_hint }}</span>
+          </div>
+          {% if today_att and today_att.status == 'late' %}
+          <div class="meta-item warn-text">
+            <span class="meta-k">Attendance Notice</span>
+            <span class="meta-v">Late check-in logged after {{ office_start[:5] }} AM</span>
+          </div>
+          {% endif %}
+        </div>
+      </section>
+
+      <div class="dash-grid">
+        <div class="col-main">
+          <section class="panel floating-card">
+            <div class="panel-header">
+              <div>
+                <h2>Leave Balances ({{ today_year }})</h2>
+                <p class="subtitle">Weekends and company holidays are automatically excluded</p>
+              </div>
+            </div>
+
+            <div class="grid-balances">
+              {% for b in balances %}
+              <div class="stat-box">
+                <div class="lbl">{{ b.name }}</div>
+                <div class="num num-tabular">{{ b.remaining }} <span>/ {{ b.yearly_quota }}</span></div>
+              </div>
+              {% endfor %}
+            </div>
+
+            <form method="post" action="/leave/apply" class="leave-form" data-loading="Submitting...">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <div class="form-grid">
+                <label>Leave Type <span class="req">*</span>
+                  <select name="leave_type_id" required>
+                    {% for b in balances %}<option value="{{ b.id }}">{{ b.name }} ({{ b.remaining }} available)</option>{% endfor %}
+                  </select>
+                </label>
+                <label>Start Date <span class="req">*</span> <input type="date" name="start_date" required></label>
+                <label>End Date <span class="req">*</span> <input type="date" name="end_date" required></label>
+              </div>
+              <label>Reason <span class="req">*</span> <input name="reason" maxlength="255" placeholder="Specify reason for absence" required></label>
+              <button class="btn btn-primary" style="margin-top:1rem">{{ 'Log & Auto-Approve Leave' if user.role == 'admin' else 'Submit Leave Request' }}</button>
+            </form>
+          </section>
+
+          {% if user.role in ('admin', 'hr', 'manager') %}
+          <section class="panel floating-card">
+            <div class="panel-header">
+              <div>
+                <h2>Pending Leave Approvals</h2>
+                <p class="subtitle">Requests awaiting your review</p>
+              </div>
+              <span class="status-pill pending">{{ pending_leaves|length }} Pending</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Employee</th><th>Type</th><th>Period</th><th>Days</th><th>Reason</th><th>Decision</th></tr></thead>
+                <tbody>
+                  {% for p in pending_leaves %}
+                  <tr>
+                    <td><strong>{{ p.full_name }}</strong><br><span class="role-chip">{{ p.role_display }}</span></td>
+                    <td>{{ p.leave_type }}</td>
+                    <td class="num-tabular">{{ p.start_date }} &ndash; {{ p.end_date }}</td>
+                    <td class="num-tabular">{{ p.days }}</td>
+                    <td>{{ p.reason }}</td>
+                    <td>
+                      <div class="actions">
+                        <form method="post" action="/leave/{{ p.id }}/review" data-loading="...">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <input type="hidden" name="decision" value="approved">
+                          <button class="btn btn-primary btn-sm">Approve</button>
+                        </form>
+                        <form method="post" action="/leave/{{ p.id }}/review" data-loading="...">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <input type="hidden" name="decision" value="rejected">
+                          <button class="btn btn-danger btn-sm">Reject</button>
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                  {% else %}
+                  <tr><td colspan="6" class="empty-cell">No pending requests in your approval queue.</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          {% endif %}
+        </div>
+
+        <div class="col-side">
+          <section class="panel floating-card">
+            <div class="panel-header">
+              <div>
+                <h2>Team Availability</h2>
+                <p class="subtitle">Approved absences over the next 7 days</p>
+              </div>
+            </div>
+            {% for w in whos_out %}
+            <div class="list-row">
+              <div>
+                <strong>{{ w.full_name }}</strong> <span class="muted-text">({{ w.dept or w.role_display }})</span>
+                <div class="small-meta num-tabular">{{ w.leave_type }} &bull; {{ w.start_date }} to {{ w.end_date }}</div>
+              </div>
+              <span class="status-pill {{ 'late' if w.is_today else 'neutral' }}">{{ 'Out Today' if w.is_today else 'Scheduled' }}</span>
+            </div>
+            {% else %}
+            <p class="empty-cell" style="padding:0">All team members are scheduled in for the next 7 days.</p>
+            {% endfor %}
+
+            {% if holidays %}
+            <div class="divider"></div>
+            <h3 class="section-subhead">Upcoming Company Holidays</h3>
+            {% for h in holidays %}
+            <div class="holiday-row">
+              <span>{{ h.name }}</span>
+              <strong class="num-tabular">{{ h.holiday_date }}</strong>
+            </div>
+            {% endfor %}
+            {% endif %}
+          </section>
+
+          <section class="panel floating-card">
+            <div class="panel-header">
+              <h2>My Leave History</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Type</th><th>Dates</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                  {% for l in my_leaves %}
+                  <tr>
+                    <td><strong>{{ l.leave_type }}</strong><br><span class="small-meta">{{ l.reason }}</span></td>
+                    <td class="num-tabular">{{ l.start_date }}<br><span class="small-meta">to {{ l.end_date }}</span></td>
+                    <td><span class="status-pill {{ l.status }}">{{ l.status }}</span></td>
+                    <td>
+                      {% if l.status == 'pending' %}
+                      <form method="post" action="/leave/{{ l.id }}/cancel" data-loading="...">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-secondary btn-sm">Cancel</button>
+                      </form>
+                      {% endif %}
+                    </td>
+                  </tr>
+                  {% else %}
+                  <tr><td colspan="4" class="empty-cell">No leave requests recorded.</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <section class="panel floating-card">
+        <div class="panel-header">
+          <div>
+            <h2>My Attendance Log</h2>
+            <p class="subtitle">Last 14 recorded workdays</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Check In</th><th>Check Out</th><th>Duration</th><th>Status</th></tr></thead>
+            <tbody>
+              {% for r in my_logs %}
+              <tr>
+                <td class="num-tabular">{{ r.work_date }}</td>
+                <td class="num-tabular">{{ r.in_time }}</td>
+                <td class="num-tabular">{{ r.out_time or '-' }}</td>
+                <td class="num-tabular">{{ r.duration }}</td>
+                <td><span class="status-pill {{ r.status }}">{{ r.status }}</span></td>
+              </tr>
+              {% else %}
+              <tr><td colspan="5" class="empty-cell">No attendance logs found.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {% if user.role in ('admin', 'hr', 'manager') %}
+      <section class="panel floating-card">
+        <div class="panel-header">
+          <div>
+            <h2>{{ 'Organization' if user.role in ('admin', 'hr') else 'Team' }} Attendance Today</h2>
+            <p class="subtitle">Live daily status across active personnel</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Name</th><th>Role</th><th>Department</th><th>Check In</th><th>Check Out</th><th>Status</th></tr></thead>
+            <tbody>
+              {% for t in team_logs %}
+              <tr>
+                <td><strong>{{ t.full_name }}</strong></td>
+                <td><span class="role-chip">{{ t.role_display }}</span></td>
+                <td>{{ t.dept or '-' }}</td>
+                <td class="num-tabular">{{ t.in_time or '-' }}</td>
+                <td class="num-tabular">{{ t.out_time or '-' }}</td>
+                <td><span class="status-pill {{ t.status }}">{{ t.status }}</span></td>
+              </tr>
+              {% else %}
+              <tr><td colspan="6" class="empty-cell">No active staff members found.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      {% endif %}
+
+    {% elif view == 'add_employee' %}
+      <section class="panel floating-card form-panel">
+        <div class="panel-header">
+          <div>
+            <h1>Add Employee</h1>
+            <p class="subtitle">Provision a new workforce account</p>
+          </div>
+          <a href="/" class="back-link">&larr; Back to Overview</a>
+        </div>
+        <form method="post" data-loading="Creating account...">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label>Full Name <span class="req">*</span> <input name="name" required></label>
+          <label>Work Email <span class="req">*</span> <input type="email" name="email" autocomplete="email" required></label>
+          <label>Date of Birth <span class="req">*</span> <input type="date" name="dob" required></label>
+          <label>Department <select name="department">
+            {% for d in departments %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
+          </select></label>
+          <label>Role <select name="role">
+            <option value="employee">Employee</option>
+            <option value="manager">Manager</option>
+            <option value="hr">HR</option>
+          </select></label>
+          <label>Reporting Manager <select name="manager"><option value="">None</option>
+            {% for m in managers %}<option value="{{ m.id }}">{{ m.full_name }}</option>{% endfor %}
+          </select></label>
+          <button class="btn btn-primary" style="margin-top:1.25rem">Create Account</button>
+        </form>
+      </section>
+
+    {% elif view == 'manage_employees' %}
+      <section class="panel floating-card">
+        <div class="panel-header">
+          <div>
+            <h1>Staff Directory &amp; Access Control</h1>
+            <p class="subtitle">Manage roles, reporting lines, and account status</p>
+          </div>
+          <a href="/" class="back-link">&larr; Back to Overview</a>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Employee</th><th>Role</th><th>Department</th><th>Reporting Manager</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+              {% for s in staff %}
+              <tr>
+                <td><strong>{{ s.full_name }}</strong><br><span class="small-meta">{{ s.email }}</span></td>
+                {% if s.role == 'admin' %}
+                  <td><span class="role-chip">Admin (Owner)</span></td>
+                  <td>-</td><td>-</td>
+                  <td><span class="status-pill present">Active</span></td>
+                  <td>-</td>
+                {% else %}
+                  <td>
+                    <form id="emp-form-{{ s.id }}" method="post" data-loading="...">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="user_id" value="{{ s.id }}">
+                    </form>
+                    <select form="emp-form-{{ s.id }}" name="role" class="compact-select">
+                      <option value="employee" {{ 'selected' if s.role == 'employee' }}>Employee</option>
+                      <option value="manager" {{ 'selected' if s.role == 'manager' }}>Manager</option>
+                      <option value="hr" {{ 'selected' if s.role == 'hr' }}>HR</option>
+                    </select>
+                  </td>
+                  <td>
+                    <select form="emp-form-{{ s.id }}" name="department_id" class="compact-select">
+                      <option value="">None</option>
+                      {% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if s.department_id == d.id }}>{{ d.name }}</option>{% endfor %}
+                    </select>
+                  </td>
+                  <td>
+                    <select form="emp-form-{{ s.id }}" name="manager_id" class="compact-select">
+                      <option value="">None</option>
+                      {% for m in managers %}<option value="{{ m.id }}" {{ 'selected' if s.manager_id == m.id }}>{{ m.full_name }}</option>{% endfor %}
+                    </select>
+                  </td>
+                  <td>
+                    <select form="emp-form-{{ s.id }}" name="is_active" class="compact-select">
+                      <option value="1" {{ 'selected' if s.is_active }}>Active</option>
+                      <option value="0" {{ 'selected' if not s.is_active }}>Inactive</option>
+                    </select>
+                  </td>
+                  <td><button form="emp-form-{{ s.id }}" class="btn btn-primary btn-sm">Save</button></td>
+                {% endif %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    {% elif view == 'holidays' %}
+      <section class="panel floating-card form-panel" style="max-width:48rem">
+        <div class="panel-header">
+          <div>
+            <h1>Company Holidays</h1>
+            <p class="subtitle">Configured dates are excluded from leave day calculations</p>
+          </div>
+          <a href="/" class="back-link">&larr; Back to Overview</a>
+        </div>
+        <form method="post" class="form-grid" style="margin-bottom:1.5rem;align-items:end" data-loading="Adding...">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="add">
+          <label>Date <input type="date" name="holiday_date" required></label>
+          <label>Holiday Name <input name="name" placeholder="e.g. Republic Day" required></label>
+          <button class="btn btn-primary">Add Holiday</button>
+        </form>
+        <table>
+          <thead><tr><th>Date</th><th>Holiday</th><th></th></tr></thead>
+          <tbody>
+            {% for h in holidays %}
+            <tr>
+              <td class="num-tabular">{{ h.holiday_date }}</td>
+              <td><strong>{{ h.name }}</strong></td>
+              <td style="text-align:right">
+                <form method="post" style="margin:0" data-loading="...">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="delete">
+                  <input type="hidden" name="id" value="{{ h.id }}">
+                  <button class="btn btn-danger btn-sm">Remove</button>
+                </form>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="empty-cell">No holidays configured.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+    {% elif view == 'change_password' %}
+      <section class="panel floating-card form-panel">
+        <div class="panel-header">
+          <div>
+            <h1>Change Password</h1>
+            <p class="subtitle">Use 8+ characters with uppercase, lowercase, number, and symbol</p>
+          </div>
+          <a href="/" class="back-link">&larr; Back to Overview</a>
+        </div>
+        <form method="post" autocomplete="on" data-loading="Updating...">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label>Current Password <input type="password" name="current" autocomplete="current-password" required></label>
+          <label>New Password <input type="password" name="new" autocomplete="new-password" required></label>
+          <label>Confirm New Password <input type="password" name="confirm" autocomplete="new-password" required></label>
+          <button class="btn btn-primary" style="margin-top:1.25rem">Update Password</button>
+        </form>
+      </section>
+    {% endif %}
+  </main>
+</div>
+
+{% else %}
+<div class="auth-stage">
+  <div class="float-shape shape-ring-mint" aria-hidden="true"></div>
+  <div class="float-shape shape-ring-sand" aria-hidden="true"></div>
+  <div class="float-shape shape-orb-emerald" aria-hidden="true"></div>
+  <div class="dot-matrix matrix-tl" aria-hidden="true"></div>
+  <div class="dot-matrix matrix-br" aria-hidden="true"></div>
+
+  <header class="auth-topbar">
+    <a class="auth-logo" href="/login">
+      <svg width="40" height="40" viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#0BB68C"/>
+            <stop offset="100%" stop-color="#038175"/>
+          </linearGradient>
+        </defs>
+        <rect width="64" height="64" rx="16" fill="url(#logoGrad)"/>
+        <rect x="6" y="6" width="52" height="52" rx="12" fill="none" stroke="#FFE3B3" stroke-width="2.5" stroke-opacity="0.85"/>
+        <path d="M18 24h22l-6-6M46 40H24l6 6" fill="none" stroke="#FFE3B3" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="auth-logo-text">
+        <strong>{{ brand }}</strong>
+        <span>Workforce Portal</span>
+      </div>
+    </a>
+
+    <button type="button" class="auth-theme-btn" id="themeToggle" title="Switch Light / Dark Mode" aria-label="Switch color theme">
+      <svg id="themeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+      </svg>
+      <span id="themeLabel">Light Mode</span>
+    </button>
+  </header>
+
+  <main class="auth-center">
+    <div class="floating-login-card" id="floatingLoginBox">
+      <div class="card-accent-tab">
+        <span class="pill-badge">ShiftFlow Security</span>
+      </div>
+
+      {% if msg %}<div class="alert-bar err">{{ msg }}</div>{% endif %}
+
+      {% if view == 'login' %}
+        <h1>Welcome back</h1>
+        <p class="subtitle">Sign in to your {{ brand }} workspace to manage attendance and time off.</p>
+        <form method="post" action="/login" autocomplete="on" data-loading="Sending OTP...">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="login-role">Workspace Role
+            <select id="login-role" name="role" required>
+              <option value="employee">Employee</option>
+              <option value="manager">Manager</option>
+              <option value="hr">HR</option>
+              <option value="admin">Admin</option>
+            </select>
+          </label>
+          <label for="login-email">Work Email
+            <input id="login-email" type="email" name="email" placeholder="name@company.com" autocomplete="username email" required>
+          </label>
+          <label for="login-password">Password
+            <input id="login-password" type="password" name="password" placeholder="Enter your password" autocomplete="current-password" required>
+          </label>
+          <button type="submit" class="btn btn-primary btn-lg" style="margin-top:1.5rem">Continue &rarr;</button>
+        </form>
+        <div class="auth-footer">
+          <a href="/forgot">Forgot password?</a>
+          <span class="footer-hint">Google Password Manager supported</span>
+        </div>
+
+      {% elif view == 'verify' %}
+        <h1>Two-step verification</h1>
+        <p class="subtitle">Enter the 6-digit verification code sent to <strong>{{ session.pending_email }}</strong>.</p>
+        <form method="post" autocomplete="off" data-loading="Verifying...">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="otp-code">Verification Code
+            <input id="otp-code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" autocomplete="one-time-code" required>
+          </label>
+          <button type="submit" class="btn btn-primary btn-lg" style="margin-top:1.5rem">Verify &amp; Open Dashboard</button>
+        </form>
+        <div class="auth-footer">
+          <a href="/login">Return to sign in</a>
+        </div>
+
+      {% elif view == 'forgot' %}
+        <h1>Reset password</h1>
+        <p class="subtitle">Enter your registered email to receive a 15-minute reset link.</p>
+        <form method="post" autocomplete="on" data-loading="Sending link...">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="forgot-email">Work Email
+            <input id="forgot-email" type="email" name="email" autocomplete="email" required>
+          </label>
+          <button type="submit" class="btn btn-primary btn-lg" style="margin-top:1.5rem">Send Reset Link</button>
+        </form>
+        <div class="auth-footer">
+          <a href="/login">Return to sign in</a>
+        </div>
+
+      {% elif view == 'reset' %}
+        {% if expired %}
+          <h1>Reset link expired</h1>
+          <p class="subtitle">This password reset link is invalid or has already been used.</p>
+          <div class="auth-footer">
+            <a href="/forgot">Request a new reset link</a>
+          </div>
+        {% else %}
+          <h1>Set new password</h1>
+          <p class="subtitle">Choose a strong password for your {{ brand }} account.</p>
+          <form method="post" autocomplete="on" data-loading="Saving...">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="reset-new">New Password
+              <input id="reset-new" type="password" name="new" autocomplete="new-password" required>
+            </label>
+            <label for="reset-confirm">Confirm Password
+              <input id="reset-confirm" type="password" name="confirm" autocomplete="new-password" required>
+            </label>
+            <button type="submit" class="btn btn-primary btn-lg" style="margin-top:1.5rem">Save Password</button>
+          </form>
+        {% endif %}
+      {% endif %}
+    </div>
+  </main>
+</div>
+{% endif %}
+
+<script>
+  const themeBtn = document.getElementById("themeToggle");
+  const themeIcon = document.getElementById("themeIcon");
+  const themeLabel = document.getElementById("themeLabel");
+  if (themeBtn && themeIcon) {
+    const moonSvg = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+    const sunSvg = '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>';
+    const syncIcon = () => {
+      const isDark = document.documentElement.classList.contains("dark");
+      themeIcon.innerHTML = isDark ? sunSvg : moonSvg;
+      if (themeLabel) themeLabel.textContent = isDark ? "Light Mode" : "Dark Mode";
+    };
+    syncIcon();
+    themeBtn.addEventListener("click", () => {
+      document.documentElement.classList.toggle("dark");
+      localStorage.setItem("sf_theme", document.documentElement.classList.contains("dark") ? "dark" : "light");
+      syncIcon();
+    });
+  }
+
+  const loginCard = document.getElementById("floatingLoginBox");
+  if (loginCard && matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)").matches) {
+    loginCard.addEventListener("mousemove", e => {
+      const r = loginCard.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5;
+      const y = (e.clientY - r.top) / r.height - 0.5;
+      loginCard.style.transform = `perspective(1200px) rotateY(${x * 3.5}deg) rotateX(${-y * 3.5}deg) translateY(-4px)`;
+    });
+    loginCard.addEventListener("mouseleave", () => {
+      loginCard.style.transform = "";
+    });
+  }
+
+  document.querySelectorAll("form").forEach(form => {
+    form.addEventListener("submit", function (e) {
+      if (this.dataset.submitted === "true") {
+        e.preventDefault();
+        return;
+      }
+      this.dataset.submitted = "true";
+      const loadingText = this.dataset.loading;
+      const submitBtns = this.querySelectorAll("button:not([type='button'])");
+      submitBtns.forEach(btn => {
+        btn.disabled = true;
+        if (loadingText) btn.textContent = loadingText;
+      });
+    });
+  });
+
+  document.querySelectorAll('input[type="password"]').forEach(input => {
+    const wrap = document.createElement("span");
+    wrap.className = "pw-wrap";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pw-toggle";
+    btn.setAttribute("aria-label", "Toggle password visibility");
+    const eyeOpen = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const eyeOff = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+    btn.innerHTML = eyeOpen;
+
+    btn.addEventListener("click", () => {
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.innerHTML = show ? eyeOff : eyeOpen;
+    });
+    wrap.appendChild(btn);
+  });
+
+  const liveEl = document.getElementById("liveTimer");
+  const progEl = document.getElementById("shiftProgress");
+  if (progEl && progEl.dataset.progress) {
+    progEl.style.width = progEl.dataset.progress + "%";
+  }
+  if (liveEl && liveEl.dataset.checkin) {
+    const startMs = new Date(liveEl.dataset.checkin).getTime();
+    const targetSecs = Number(liveEl.dataset.target || 480) * 60;
+    const tick = () => {
+      const diff = Math.max(0, Math.floor((Date.now() - startMs) / 1000));
+      const h = String(Math.floor(diff / 3600)).padStart(2, "0");
+      const m = String(Math.floor((diff % 3600) / 60)).padStart(2, "0");
+      const s = String(diff % 60).padStart(2, "0");
+      liveEl.textContent = `${h}h ${m}m ${s}s`;
+      if (progEl) {
+        progEl.style.width = Math.min(100, (diff / targetSecs) * 100).toFixed(1) + "%";
+      }
+    };
+    tick();
+    setInterval(tick, 1000);
+  }
+</script>
+</body>
+</html>

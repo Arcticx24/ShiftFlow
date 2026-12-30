@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="ShiftFlow logo">
+  <defs>
+    <linearGradient id="sfBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#038175" />
+      <stop offset="100%" stop-color="#0BB68C" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#sfBg)" />
+  <rect x="88" y="88" width="336" height="336" rx="76" fill="#FFE3B3" />
+  
+  <path d="M160 212 H318 L278 172 M352 300 H194 L234 340" fill="none" stroke="#038175" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
