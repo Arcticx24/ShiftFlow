@@ -377,7 +377,10 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <label>Full Name <span class="req">*</span> <input name="name" required></label>
           <label>Work Email <span class="req">*</span> <input type="email" name="email" autocomplete="email" required></label>
-          <label>Date of Birth <span class="req">*</span> <input type="date" name="dob" required></label>
+          <label>Date of Birth <span class="req">*</span>
+            <input type="date" name="dob" required>
+            <span class="small-meta" style="display:block;margin-top:0.3rem;">Used as the initial temporary password in <strong>YYYY-MM-DD</strong> format (e.g. 2002-05-14).</span>
+          </label>
           <label>Department <select name="department">
             {% for d in departments %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
           </select></label>
@@ -469,27 +472,29 @@
           <label>Holiday Name <input name="name" placeholder="e.g. Republic Day" required></label>
           <button class="btn btn-primary">Add Holiday</button>
         </form>
-        <table>
-          <thead><tr><th>Date</th><th>Holiday</th><th></th></tr></thead>
-          <tbody>
-            {% for h in holidays %}
-            <tr>
-              <td class="num-tabular">{{ h.holiday_date }}</td>
-              <td><strong>{{ h.name }}</strong></td>
-              <td style="text-align:right">
-                <form method="post" style="margin:0" data-loading="...">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <input type="hidden" name="action" value="delete">
-                  <input type="hidden" name="id" value="{{ h.id }}">
-                  <button class="btn btn-danger btn-sm">Remove</button>
-                </form>
-              </td>
-            </tr>
-            {% else %}
-            <tr><td colspan="3" class="empty-cell">No holidays configured.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Holiday</th><th></th></tr></thead>
+            <tbody>
+              {% for h in holidays %}
+              <tr>
+                <td class="num-tabular">{{ h.holiday_date }}</td>
+                <td><strong>{{ h.name }}</strong></td>
+                <td style="text-align:right">
+                  <form method="post" style="margin:0" data-loading="...">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="id" value="{{ h.id }}">
+                    <button class="btn btn-danger btn-sm">Remove</button>
+                  </form>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="3" class="empty-cell">No holidays configured.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
       </section>
 
     {% elif view == 'change_password' %}
@@ -559,7 +564,7 @@
       {% if view == 'login' %}
         <h1>Welcome back</h1>
         <p class="subtitle">Sign in to your {{ brand }} workspace to manage attendance and time off.</p>
-        <form method="post" action="/login" autocomplete="on" data-loading="Sending OTP...">
+        <form method="post" action="/login" autocomplete="on" data-loading="Sending OTP..." data-guard-autofill="true">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <label for="login-role">Workspace Role
             <select id="login-role" name="role" required>
@@ -670,8 +675,20 @@
     });
   }
 
+  let lastUserInteraction = 0;
+  ["pointerdown", "keydown", "touchstart"].forEach(evt => {
+    document.addEventListener(evt, () => {
+      lastUserInteraction = Date.now();
+    }, { passive: true });
+  });
+
   document.querySelectorAll("form").forEach(form => {
     form.addEventListener("submit", function (e) {
+      if (this.dataset.guardAutofill === "true" && Date.now() - lastUserInteraction > 1500) {
+        e.preventDefault();
+        this.dataset.submitted = "false";
+        return;
+      }
       if (this.dataset.submitted === "true") {
         e.preventDefault();
         return;

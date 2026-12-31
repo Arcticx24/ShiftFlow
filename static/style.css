@@ -245,6 +245,8 @@ body {
   border-radius: var(--radius);
   padding: 1.75rem;
   margin-bottom: 1.5rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .floating-card {
@@ -303,7 +305,7 @@ body {
 /* 4-Color Attendance Tiles */
 .att-tiles {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1rem;
   margin-bottom: 1.25rem;
 }
@@ -315,6 +317,7 @@ body {
   flex-direction: column;
   justify-content: space-between;
   min-height: 118px;
+  min-width: 0;
   border: 1px solid rgba(0, 0, 0, 0.05);
 }
 
@@ -377,7 +380,7 @@ body {
 /* Meta Policy Strip */
 .meta-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 0.85rem;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
@@ -389,6 +392,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
+  min-width: 0;
 }
 
 .meta-k {
@@ -412,15 +416,21 @@ body {
 /* Two-Column Dashboard Split */
 .dash-grid {
   display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
   gap: 1.5rem;
   align-items: start;
+}
+
+.col-main,
+.col-side {
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Leave Balances */
 .grid-balances {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 0.85rem;
   margin-bottom: 1.35rem;
 }
@@ -431,6 +441,7 @@ body {
   border-left: 4px solid var(--brand-emerald);
   border-radius: var(--radius-sm);
   padding: 0.95rem 1.1rem;
+  min-width: 0;
 }
 
 .stat-box .lbl {
@@ -459,6 +470,7 @@ label {
   font-weight: 600;
   font-size: 0.92rem;
   color: var(--text);
+  min-width: 0;
 }
 
 .req {
@@ -468,6 +480,7 @@ label {
 input,
 select {
   width: 100%;
+  max-width: 100%;
   margin-top: 0.42rem;
   padding: 0.72rem 0.95rem;
   border: 1.5px solid var(--border);
@@ -495,7 +508,7 @@ select:focus {
 
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 0.9rem;
 }
 
@@ -574,6 +587,7 @@ select:focus {
 /* Tables & Status Pills */
 .table-wrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -707,6 +721,7 @@ th {
 .holiday-row {
   display: flex;
   justify-content: space-between;
+  gap: 0.75rem;
   font-size: 0.9rem;
   padding: 0.45rem 0;
 }
@@ -1053,7 +1068,7 @@ html.dark .floating-login-card {
   }
 
   .dash-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1145,6 +1160,8 @@ html.dark .floating-login-card {
     padding: 1rem;
     border-radius: 10px;
     margin-bottom: 1rem;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .panel-header h1 {
@@ -1174,6 +1191,55 @@ html.dark .floating-login-card {
   .punch-controls form,
   .punch-controls .btn {
     width: 100%;
+  }
+
+  /* Leave Balances & Cards Mobile Fit */
+  .grid-balances {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+
+  .stat-box {
+    min-width: 0;
+    padding: 0.75rem 0.85rem;
+  }
+
+  .stat-box .num {
+    font-size: 1.3rem;
+  }
+
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .meta-strip {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.8rem 0.9rem;
+  }
+
+  .list-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  /* Full Horizontal Scroll for Wide Tables */
+  .table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 8px;
+  }
+
+  .table-wrap table {
+    min-width: 540px;
+  }
+
+  th,
+  td {
+    padding: 0.7rem 0.75rem;
+    font-size: 0.85rem;
   }
 
   /* Compact Login & OTP Card on Mobile */
@@ -1220,7 +1286,7 @@ html.dark .floating-login-card {
     min-height: 40px;
     padding: 0.55rem 0.8rem;
     border-radius: 8px;
-    font-size: 0.92rem;
+    font-size: 16px;
   }
 
   .btn,

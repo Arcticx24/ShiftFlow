@@ -332,6 +332,20 @@ def send_email(to_addr: str, subject: str, body: str) -> bool:
             "&#8644;</div>"
         )
 
+    otp_block = ""
+    otp_match = re.search(r"\b(\d{6})\b", subject)
+    if otp_match and "Verification Code" in subject:
+        code_val = otp_match.group(1)
+        otp_block = (
+            f'<div style="margin:0 0 18px;padding:14px 18px;background:#eff7f5;border:1.5px dashed #059688;'
+            f'border-radius:10px;text-align:center;">'
+            f'<div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#038175;">'
+            f'Tap &amp; Copy Verification Code</div>'
+            f'<div style="margin-top:6px;font-size:28px;font-weight:700;letter-spacing:6px;font-family:monospace;'
+            f'color:#132220;user-select:all;-webkit-user-select:all;">{code_val}</div>'
+            f'</div>'
+        )
+
     safe_html_body = (
         body.replace("&", "&amp;")
         .replace("<", "&lt;")
@@ -359,6 +373,7 @@ def send_email(to_addr: str, subject: str, body: str) -> bool:
         </tr>
         <tr>
           <td style="padding:26px;font-size:15px;line-height:1.65;color:#1e2f2c;">
+            {otp_block}
             {safe_html_body}
           </td>
         </tr>
@@ -1184,6 +1199,12 @@ def add_employee():
                 return redirect(url_for("add_employee"))
 
             temp_pw = dob if dob else secrets.token_urlsafe(8)
+            pw_guide = (
+                f"Temporary Password: {temp_pw}\n"
+                f"Password Format: Enter your Date of Birth in YYYY-MM-DD format with hyphens (e.g. 2002-05-14, not DD/MM/YYYY)."
+                if dob
+                else f"Temporary Password: {temp_pw}"
+            )
 
             try:
                 cur.execute(
@@ -1202,8 +1223,11 @@ def add_employee():
                         f"Your {BRAND_NAME} account has been created.\n"
                         f"Role: {ROLE_LABELS.get(role, role.title())}\n"
                         f"Email: {email}\n"
-                        f"Temporary Password: {temp_pw}\n\n"
-                        f"Please sign in and update your password under Security & Password.\n\n"
+                        f"{pw_guide}\n\n"
+                        f"How to sign in:\n"
+                        f"1. Open the {BRAND_NAME} sign-in page, select your Workspace Role, and enter your Work Email.\n"
+                        f"2. Enter the Temporary Password exactly as shown above.\n"
+                        f"3. Enter the 6-digit OTP sent to your email, then update your password under Security & Password.\n\n"
                         f"— {BRAND_NAME} Workforce Operations"
                     ),
                 )
