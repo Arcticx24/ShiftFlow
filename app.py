@@ -332,26 +332,17 @@ def send_email(to_addr: str, subject: str, body: str) -> bool:
             "&#8644;</div>"
         )
 
-    otp_block = ""
-    otp_match = re.search(r"\b(\d{6})\b", subject)
-    if otp_match and "Verification Code" in subject:
-        code_val = otp_match.group(1)
-        otp_block = (
-            f'<div style="margin:0 0 18px;padding:14px 18px;background:#eff7f5;border:1.5px dashed #059688;'
-            f'border-radius:10px;text-align:center;">'
-            f'<div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#038175;">'
-            f'Tap &amp; Copy Verification Code</div>'
-            f'<div style="margin-top:6px;font-size:28px;font-weight:700;letter-spacing:6px;font-family:monospace;'
-            f'color:#132220;user-select:all;-webkit-user-select:all;">{code_val}</div>'
-            f'</div>'
-        )
-
-    safe_html_body = (
+    escaped_body = (
         body.replace("&", "&amp;")
         .replace("<", "&lt;")
         .replace(">", "&gt;")
-        .replace("\n", "<br>")
     )
+    escaped_body = re.sub(
+        r"(?m)^(\d{6})$",
+        r'<span style="display:inline-block;margin:8px 0;font-size:26px;font-weight:700;letter-spacing:4px;font-family:monospace;color:#132220;">\1</span>',
+        escaped_body,
+    )
+    safe_html_body = escaped_body.replace("\n", "<br>")
 
     html_content = f"""\
     <!doctype html>
@@ -373,7 +364,6 @@ def send_email(to_addr: str, subject: str, body: str) -> bool:
         </tr>
         <tr>
           <td style="padding:26px;font-size:15px;line-height:1.65;color:#1e2f2c;">
-            {otp_block}
             {safe_html_body}
           </td>
         </tr>
@@ -569,12 +559,12 @@ def login():
 
             sent = send_email(
                 user["email"],
-                f"{BRAND_NAME} Sign-In Verification Code: {otp}",
+                f"Your {BRAND_NAME} security code: {otp}",
                 (
                     f"Hello {user['full_name']},\n\n"
-                    f"Your {BRAND_NAME} verification code is: {otp}\n"
-                    f"This code expires in {OTP_EXPIRE_MINUTES} minutes.\n\n"
-                    f"If you did not request this sign-in, please change your password immediately.\n\n"
+                    f"We received a sign-in request for your {BRAND_NAME} account. Use this code:\n\n"
+                    f"{otp}\n\n"
+                    f"This code expires in {OTP_EXPIRE_MINUTES} minutes. If you did not request it, you can safely ignore this email.\n\n"
                     f"— {BRAND_NAME} Workforce Operations"
                 ),
             )
